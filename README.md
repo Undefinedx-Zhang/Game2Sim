@@ -1,6 +1,6 @@
 # Shut the Box · three arms play the same round
 
-[Task source, replay script and trial tables](https://github.com/Undefinedx-Zhang/Game2Sim/tree/463f76389c57529cf74557b1d46cc6c5290535d0/tasks) for [Game2Sim #107](https://github.com/primorLee/Game2Sim/pull/107). The trial version is 434ce0d. The next commit adds the tables and renderer without changing the simulation.
+[Task source, replay script and trial tables](https://github.com/Undefinedx-Zhang/Game2Sim/tree/336ed5701095c57805f49e2c7d31ed24150697f4/tasks) for [Game2Sim #107](https://github.com/primorLee/Game2Sim/pull/107). The final table version is f0bdc2e. Making the layout checker compatible with Python 3.9 left the simulation unchanged. All 240 recomputed table trials produced byte-identical state archives to 434ce0d. The extra fair continuations were recorded at 434ce0d.
 
 | Arm | Hand | Video at seed 100 | Task under tasks/ |
 |---|---|---|---|
