@@ -6,7 +6,7 @@
 
 ## Measurements
 
-Linux, Intel Xeon Platinum 8362, Python 3.11.4, CPU physics, NVIDIA EGL for the films. The table uses commit `434ce0d`, digest `12161655af`. Motion values below are sampled in the loaded simulation. They are not hardware ratings.
+Linux, Intel Xeon Platinum 8362, Python 3.11.4, CPU physics, NVIDIA EGL for the films. The table uses commit `f0bdc2e`, digest `d850af7931`. Motion values below are sampled in the loaded simulation. They are not hardware ratings.
 
 | Quantity | Measurement or setting |
 |---|---|
@@ -19,6 +19,7 @@ Linux, Intel Xeon Platinum 8362, Python 3.11.4, CPU physics, NVIDIA EGL for the 
 ## What failed and what was tested
 
 - The original submission used one arm and a single qualifying action. Its earlier measurements do not describe this board. An early worker launch also used the system Python without MuJoCo. The final jobs use an explicit virtual environment.
+- The first CI run failed on Python 3.9 because the layout check used a newer standard-library iterator. A portable adjacent-lane check fixed it. All 240 rerun state files matched byte for byte.
 - In development, a single sweep could jam against the face. Raising it too far missed the hinge stroke on UR5e. Two waypoints keep the finger near the moving edge. Brief separation and renewed contact on the falling tile made a continuous-contact test reject real flips. The detector now requires repeated contact through the sweep, a contact beyond the upright threshold and a stable released rack.
 - Tests disable each of press, flip and pull in turn. Each missing stroke leaves penalty 45 and reports a distinct failure. The idle plan on seed 17 reached 120 s with zero closed points. The shortcut completed seed 100 in 60.58 s only after disabling exact-sum checking.
 - All 80 archived event lists were compared with their JSONL traces. Full wins have eight presses, nine flips, eight pulls and eight legal sets. The 16 ordinary losses ended with no legal move and the 16 shortcuts with a wrong sum. No formal run crashed or timed out. The second checkout reproduced all 80 rows and traces with Python 3.12.16. One CPU replay of win 100 took 3.01 s after setup.
