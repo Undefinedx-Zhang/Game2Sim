@@ -1,64 +1,39 @@
-"""One MJCF for dynamics and both views."""
+"""Contact surfaces for an electronic dice key, nine hinged selectors and a drawbar."""
 
 import xml.etree.ElementTree as ET
-from pathlib import Path
 from functools import lru_cache
+
 import mujoco as mj
-from env.layout import FELT, KEY, STEP
 
-ROOT = Path(__file__).resolve().parents[1]
-PANDA = ROOT / "downloads" / "franka_emika_panda"
-
-
-def vec(items):
-    return " ".join(str(i) for i in items)
+from env.layout import CLOSED, FELT, KEY, OPEN, PIVOT, SLIDER, STEP, lane
+from env.robot import assembly
 
 
-@lru_cache(maxsize=1)
-def model():
-    p = ET.parse(PANDA / "panda.xml").getroot()
-    p.find("compiler").set("meshdir", str(PANDA / "assets"))
-    p.remove(p.find("keyframe"))
+def vec(v):
+    return " ".join(str(k) for k in v)
+
+
+@lru_cache(maxsize=2)
+def model(order):
+    p = assembly()
     p.find("option").attrib.update(timestep=str(STEP), cone="elliptic", impratio="10")
-    for pad in p.iter("default"):
-        if pad.get("class", "").startswith("fingertip_pad"):
-            pad.find("geom").attrib.update(
-                friction="2 .005 .0001", priority="1", solref=".004 1"
-            )
-    # Keep the tendon and force cap, increase the closing servo stiffness.
-    p.find("./actuator/general[@name='actuator8']").attrib.update(
-        gainprm="0.125490196 0 0", biasprm="0 -800 -19"
-    )
     w = p.find("worldbody")
     ET.SubElement(
-        w,
-        "geom",
-        name="surface",
-        type="box",
-        size=".19 .273 .013",
-        pos=".47 0 .013",
-        rgba=".04 .33 .22 1",
-        solref=".005 1",
+        w, "geom", name="surface", type="box", size=".19 .273 .013", pos=".47 0 .013"
     )
     ET.SubElement(
-        w,
-        "geom",
-        name="table",
-        type="box",
-        size=".85 .94 .045",
-        pos=".31 0 -.045",
-        rgba=".34 .2 .12 1",
+        w, "geom", name="table", type="box", size=".85 .94 .045", pos=".31 0 -.045"
     )
-    key = ET.SubElement(w, "body", name="key", pos=vec((*KEY, FELT + 0.016)))
+    key = ET.SubElement(w, "body", name="key", pos=vec((*KEY, FELT + 0.017)))
     ET.SubElement(
         key,
         "joint",
         type="slide",
         name="spring",
         axis="0 0 -1",
-        stiffness="620",
+        stiffness="450",
         damping="6",
-        range="0 .011",
+        range="0 .012",
     )
     ET.SubElement(
         key,
@@ -70,24 +45,65 @@ def model():
         rgba=".82 .23 .065 1",
         solref=".004 1",
     )
+    bar = ET.SubElement(w, "body", name="bar", pos=vec((SLIDER, 0, 0.064)))
+    ET.SubElement(
+        bar,
+        "joint",
+        type="slide",
+        name="draw",
+        axis="-1 0 0",
+        stiffness="35",
+        damping="2.8",
+        range="0 .06",
+    )
+    ET.SubElement(
+        bar,
+        "geom",
+        name="handle",
+        type="capsule",
+        size=".009 .036",
+        euler="1.570796 0 0",
+        mass=".065",
+        rgba=".73 .38 .13 1",
+        solref=".004 1",
+    )
+    for sign in (-1, 1):
+        ET.SubElement(
+            bar,
+            "geom",
+            type="cylinder",
+            size=".005 .017",
+            pos=vec((0, 0.033 * sign, -0.019)),
+            mass=".008",
+            rgba=".64 .4 .22 1",
+        )
     for n in range(1, 10):
         tile = ET.SubElement(
-            w, "body", name=f"tile{n}", pos=vec((0.375, (n - 5) * 0.056, FELT + 0.016))
+            w, "body", name=f"tile{n}", pos=vec((PIVOT, lane(n, order), 0.034))
         )
-        ET.SubElement(tile, "freejoint", name=f"free{n}")
+        ET.SubElement(
+            tile,
+            "joint",
+            type="hinge",
+            name=f"hinge{n}",
+            axis="0 1 0",
+            range=vec((OPEN, CLOSED)),
+            damping=".0012",
+            solreflimit=".004 1",
+        )
         ET.SubElement(
             tile,
             "geom",
             name=f"piece{n}",
             type="box",
-            size=".023 .019 .016",
+            pos="-.036 0 0",
+            size=".035 .021 .006",
             mass=".035",
-            rgba=".96 .74 .38 1",
+            priority="1",
+            friction=".3 .003 .0001",
             solref=".004 1",
         )
     from env.decor import decorate
 
     decorate(p)
-    from env.finish import paint
-
-    return paint(mj.MjModel.from_xml_string(ET.tostring(p, encoding="unicode")))
+    return mj.MjModel.from_xml_string(ET.tostring(p, encoding="unicode"))

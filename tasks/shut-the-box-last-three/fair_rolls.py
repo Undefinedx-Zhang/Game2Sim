@@ -1,4 +1,5 @@
 """Paired fair dice. Keep rule probabilities separate from robot outcomes."""
+
 import argparse
 import csv
 from collections import Counter
@@ -9,7 +10,7 @@ from itertools import product
 from pathlib import Path
 from random import Random
 
-from env.rules import Game, TILES, schedule
+from env.rules import TILES, Game, schedule
 from policies.plans import choice
 
 FACES = tuple(product(range(1, 7), repeat=2))
@@ -60,15 +61,24 @@ def enumerate_tails():
 
 def trial(job):
     from env.trial import run
+
     seed, mode = job
     rng = Random(62000 + seed)
     rolls = schedule(seed)[:6] + [rng.choice(FACES) for _ in range(2)]
     ref = play(rolls, mode)
-    result = run(mode, seed, faces=rolls,
-                 archive=Path("recordings/fair") / f"{mode}-{seed}.npz")
-    return dict(seed=seed, plan=mode, tail=" ".join(f"{a}+{b}" for a, b in rolls[6:]),
-                expected=ref.events[-1]["event"], expected_penalty=ref.penalty,
-                actual=result["notes"], penalty=result["source_score"], seconds=result["seconds"])
+    result = run(
+        mode, seed, faces=rolls, archive=Path("recordings/fair") / f"{mode}-{seed}.npz"
+    )
+    return {
+        "seed": seed,
+        "plan": mode,
+        "tail": " ".join(f"{a}+{b}" for a, b in rolls[6:]),
+        "expected": ref.events[-1]["event"],
+        "expected_penalty": ref.penalty,
+        "actual": result["notes"],
+        "penalty": result["source_score"],
+        "seconds": result["seconds"],
+    }
 
 
 def main():
@@ -79,8 +89,12 @@ def main():
     for mode in MODES:
         for opened in (TILES, (4, 5) if mode == "win" else (9,)):
             win, score, fork = value(opened, mode)
-            print(mode, opened, f"shut {float(win):.8%}, penalty {float(score):.8f}, "
-                  f"reach choice {float(fork):.8%}")
+            print(
+                mode,
+                opened,
+                f"shut {float(win):.8%}, penalty {float(score):.8f}, "
+                f"reach choice {float(fork):.8%}",
+            )
     print("Shared fair tails, completion (win, lose)", enumerate_tails(), flush=True)
     if args.physics:
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
@@ -90,8 +104,11 @@ def main():
             writer.writeheader()
             writer.writerows(rows)
         print(Counter((r["plan"], r["actual"]) for r in rows))
-        mismatch = [r for r in rows if (r["expected"], r["expected_penalty"]) !=
-                    (r["actual"], r["penalty"])]
+        mismatch = [
+            r
+            for r in rows
+            if (r["expected"], r["expected_penalty"]) != (r["actual"], r["penalty"])
+        ]
         print("Disagreements with rules", mismatch)
         if mismatch:
             raise SystemExit(1)

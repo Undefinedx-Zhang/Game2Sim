@@ -1,23 +1,26 @@
+"""SI units. The numbered rack may be installed left-first or right-first."""
+
+from math import pi
 from random import Random
 
-OPEN, BANK, FELT = 0.375, 0.565, 0.026
-KEY = (0.47, 0.0)
 STEP = 0.002
 LIMIT = 120
+FELT = 0.026
+KEY = (0.546, -0.149)
+PIVOT = 0.396
+SLIDER = 0.572
+OPEN = 0.79
+CLOSED = pi
 
 
-def lane(n):
-    return (n - 5) * 0.056
+def direction(seed):
+    return Random(170011 + seed).choice((-1, 1))
+
+
+def lane(n, order):
+    return order * (n - 5) * 0.056
 
 
 def start(seed):
-    r = Random(170011 + seed)
-    # Small placement errors relative to a fixed jig. The controller aims at nominal centres.
-    return [
-        (
-            round(OPEN + r.uniform(-0.0015, 0.0015), 6),
-            round(lane(n) + r.uniform(-0.0025, 0.0025), 6),
-            round(r.uniform(-0.035, 0.035), 6),
-        )
-        for n in range(1, 10)
-    ]
+    order = direction(seed)
+    return [(n, lane(n, order)) for n in range(1, 10)]

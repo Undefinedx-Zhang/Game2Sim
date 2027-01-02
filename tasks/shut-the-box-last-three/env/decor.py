@@ -2,6 +2,9 @@
 
 import xml.etree.ElementTree as ET
 
+from env.layout import KEY, PIVOT, SLIDER
+from env.robot import DEX, PALM
+
 
 def decorate(p):
     w = p.find("worldbody")
@@ -13,12 +16,28 @@ def decorate(p):
         xyaxes=".22 .976 0 -.85 .192 .49",
         fovy="38",
     )
-    hand = p.find(".//body[@name='hand']")
+    ET.SubElement(
+        w,
+        "camera",
+        name="room",
+        pos="1.32 -1.04 1.02",
+        xyaxes=".73 .68 0 -.33 .36 .875",
+        fovy="45",
+    )
+    ET.SubElement(
+        w,
+        "camera",
+        name="detail",
+        pos=".795 0 .44",
+        xyaxes="0 1 0 -.67 0 .74",
+        fovy="28",
+    )
+    hand = p.find(f".//body[@name='{PALM}']")
     ET.SubElement(
         hand,
         "camera",
         name="wrist",
-        pos="-.106 0 .023",
+        pos="-.124 0 .018" if DEX else "-.106 0 .023",
         xyaxes="0 1 0 .63 0 -.776",
         fovy="78",
     )
@@ -28,7 +47,7 @@ def decorate(p):
         pos=".76 -.27 .86",
         dir="-.25 .31 -.93",
         cutoff="50",
-        diffuse=".74 .66 .54",
+        diffuse=".59 .53 .43",
         specular=".35 .32 .23",
         attenuation="1 0 .2",
     )
@@ -39,7 +58,7 @@ def decorate(p):
         dir=".1 -.45 -1",
         cutoff="62",
         castshadow="false",
-        diffuse=".25 .29 .34",
+        diffuse=".35 .38 .41",
         specular=".16 .16 .16",
         attenuation="1 0 .2",
     )
@@ -48,7 +67,7 @@ def decorate(p):
     ET.SubElement(
         v,
         "headlight",
-        ambient=".29 .29 .31",
+        ambient=".34 .33 .32",
         diffuse=".14 .14 .14",
         specular=".06 .06 .06",
     )
@@ -60,6 +79,7 @@ def decorate(p):
         ("walnut", 512, "1 1"),
         ("cloth", 1536, "1 1"),
         ("paper", 256, "1 1"),
+        ("shut", 256, "1 1"),
     ] + [("ivory" + str(n), 256, "1 1") for n in range(1, 10)]:
         ET.SubElement(
             assets,
@@ -128,12 +148,34 @@ def decorate(p):
     def disc(mat, x, y, z, r, h, parent=w, **kw):
         return shape("cylinder", mat, (x, y, z), (r, h), parent, **kw)
 
-    # Nine maple inlays on dark tiles. The physical contact box includes the face.
     for n in range(1, 10):
         t = w.find(f"body[@name='tile{n}']")
-        box("ivory" + str(n), 0, 0, 0.0156, 0.0229, 0.0189, 0.00045, t)
-        box("brass", 0, 0, 0.010, 0.02304, 0.01904, 0.00048, t)
-        box("rim", 0, 0, -0.013, 0.02304, 0.01904, 0.0007, t)
+        box("ivory" + str(n), -0.036, 0, 0.00605, 0.032, 0.020, 0.00015, t)
+        box("shut", -0.036, 0, -0.00605, 0.032, 0.020, 0.00015, t)
+    for i in range(-5, 5):
+        y = (i + 0.5) * 0.056
+        box("rim", PIVOT, y, 0.032, 0.008, 0.004, 0.006)
+        shape(
+            "cylinder", "brass", (PIVOT, y, 0.034), (0.004, 0.027), euler="1.5708 0 0"
+        )
+    for sign in (-1, 1):
+        box("brass", SLIDER - 0.025, sign * 0.033, 0.0266, 0.035, 0.008, 0.0005)
+        box("ink", SLIDER - 0.025, sign * 0.033, 0.0272, 0.032, 0.006, 0.0005)
+        disc(
+            "brass", 0, sign * 0.033, -0.034, 0.008, 0.002, w.find("body[@name='bar']")
+        )
+    for j in range(3):
+        for sign in (-1, 1):
+            box(
+                "brass",
+                0.556 - j * 0.009,
+                0.007 * sign,
+                0.0264,
+                0.001,
+                0.008,
+                0.00035,
+                euler=f"0 0 {sign * 0.62}",
+            )
     # Walnut case, mitred rail caps, brass hardware and felt liner.
     # Identical outer rail volumes constrain the arm in the rendered and replayed scene.
     for j, (x, y, a, b) in enumerate(
@@ -178,34 +220,55 @@ def decorate(p):
         box("rim", 0.683, yy, 0.024, 0.001, 0.011, 0.011)
         box("brass", 0.685, yy, 0.024, 0.001, 0.008, 0.009)
         disc("brass", 0.684, yy, 0.019, 0.003, 0.017, euler="1.570796 0 0")
+    # A dark sleeve on the drawbar with two brass end collars.
+    bar = w.find("body[@name='bar']")
+    for y in [-0.029, 0.029]:
+        shape("cylinder", "brass", (0, y, 0), (0.0093, 0.0024), bar, euler="1.5708 0 0")
+    shape("cylinder", "walnut", (0, 0, 0), (0.0092, 0.0265), bar, euler="1.5708 0 0")
     # Plunger flange, moving key cap and two electronic dice.
-    disc("rim", 0.47, 0, 0.029, 0.036, 0.003)
-    disc("brass", 0.47, 0, 0.032, 0.034, 0.0015)
-    disc("ink", 0.47, 0, 0.0335, 0.030, 0.0006)
+    disc("rim", *KEY, 0.029, 0.036, 0.003)
+    disc("brass", *KEY, 0.032, 0.034, 0.0015)
+    disc("ink", *KEY, 0.0335, 0.030, 0.0006)
     for dx in [-0.022, 0.022]:
         for dy in [-0.022, 0.022]:
-            disc("rim", 0.47 + dx, dy, 0.0339, 0.0018, 0.0002)
+            disc("rim", KEY[0] + dx, KEY[1] + dy, 0.0339, 0.0018, 0.0002)
     key = w.find("body[@name='key']")
     disc("red", 0, 0, 0.0055, 0.0269, 0.0007, key)
     disc("brass", 0, 0, 0.00625, 0.021, 0.0001, key)
     disc("red", 0, 0, 0.0064, 0.0198, 0.0001, key)
     for dx, dy in [(-0.008, -0.008), (0, 0), (0.008, 0.008)]:
         disc("bone", dx, dy, 0.0066, 0.003, 0.0002, key)
-    box("rim", 0.464, 0.132, 0.027, 0.029, 0.056, 0.001)
-    box("brass", 0.464, 0.132, 0.028, 0.027, 0.054, 0.0005)
-    box("ink", 0.464, 0.132, 0.029, 0.026, 0.053, 0.0005)
-    for side, y in enumerate((0.107, 0.157)):
-        box("bone", 0.464, y, 0.0298, 0.020, 0.020, 0.0004)
+    box("rim", 0.546, 0.149, 0.027, 0.029, 0.056, 0.001)
+    box("brass", 0.546, 0.149, 0.028, 0.027, 0.054, 0.0005)
+    box("ink", 0.546, 0.149, 0.029, 0.026, 0.053, 0.0005)
+    for side, y in enumerate((0.124, 0.174)):
+        box("bone", 0.546, y, 0.0298, 0.020, 0.020, 0.0004)
         for i in range(9):
             disc(
                 "ink",
-                0.464 + (i // 3 - 1) * 0.0116,
+                0.546 + (i // 3 - 1) * 0.0116,
                 y + (i % 3 - 1) * 0.0116,
                 0.0304,
                 0.0036,
                 0.00015,
                 name=f"pip{side}_{i}",
             )
+    # Panelled back wall and wainscot behind the desk, outside the arm workspace.
+    for i in range(-6, 7):
+        y = i * 0.20
+        box("walnut", -0.602, y, 0.19, 0.016, 0.0995, 0.81)
+        box("oak", -0.58, y + 0.095, 0.19, 0.012, 0.009, 0.81)
+    for h in (-0.14, 0.32, 0.82):
+        box("oak", -0.573, 0, h, 0.018, 1.29, 0.018)
+        box("brass", -0.554, 0, h - 0.012, 0.001, 1.29, 0.002)
+    box("walnut", 0.12, 0.99, 0.19, 0.8, 0.022, 0.81)
+    box("oak", 0.12, 0.955, 0.32, 0.8, 0.018, 0.018)
+    box("walnut", 0.12, -0.99, 0.19, 0.8, 0.022, 0.81)
+    box("oak", 0.12, -0.955, 0.32, 0.8, 0.018, 0.018)
+    box("walnut", 0.12, 0, -0.601, 1.4, 1.25, 0.02)
+    for x in (-0.46, 1.05):
+        for y in (-0.84, 0.84):
+            box("walnut", x, y, -0.32, 0.042, 0.042, 0.26)
     # Desk dressing stays outside the robot tools' swept region.
     for y in [-0.766, -0.554, -0.342, -0.13, 0.082, 0.294, 0.506, 0.718]:
         box("rubber", 0.31, y, 0.0001, 0.848, 0.00045, 0.00009)

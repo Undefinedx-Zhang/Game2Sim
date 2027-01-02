@@ -10,6 +10,6 @@
   "plans":{"win":"win","lose":"lose","shortcut":"shortcut"},
   "tested_rule":"stop_on_miss",
   "why_no_rule_off":"",
-  "prohibited_events":["wrong_sum","not_open","bank_disturbed","unearned_move","unrequested_roll"],
-  "on_github":{"python":"3.12","setup":["pip install -r env/requirements.txt","python fetch_panda.py"]}
+  "prohibited_events":["wrong_sum","not_open","rack_disturbed","missed_press","missed_flip","missed_pull","unrequested_roll"],
+  "on_github":{"python":"3.12","setup":["pip install -r env/requirements.txt","python fetch_models.py"]}
 }

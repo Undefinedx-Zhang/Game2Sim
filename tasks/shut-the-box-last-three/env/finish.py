@@ -29,6 +29,15 @@ def make(name, n):
         return wood(rng, n, [127, 75, 45])
     if name == "walnut":
         return wood(rng, n, [93, 50, 29])
+    if name == "shut":
+        a = Image.fromarray(wood(rng, n, [38, 73, 66]))
+        dr = ImageDraw.Draw(a)
+        dr.rounded_rectangle((6, 6, n - 6, n - 6), 20, outline="#dab675", width=5)
+        dr.rounded_rectangle((15, 15, n - 15, n - 15), 14, outline="#a38857", width=2)
+        dr.line(
+            [(59, 133), (110, 175), (197, 86)], fill="#ffe3a1", width=14, joint="curve"
+        )
+        return np.rot90(np.asarray(a)[::-1])
     if name == "paper":
         return pad(n)
     if name == "cloth":
@@ -94,56 +103,52 @@ def felt(n, rng):
     for k in range(65, 2115, 17):
         dr.line((k, 22, k + 7, 22), fill="#98aa90", width=2)
         dr.line((k, 1498, k + 7, 1498), fill="#98aa90", width=2)
-    for y in (380, 1140):
-        for i in range(9):
-            x = xsize // 2 + (i - 4) * 224
-            dr.rounded_rectangle(
-                (x - 100, y - 123, x + 100, y + 123), 17, outline=brass, width=4
-            )
-            dr.rounded_rectangle(
-                (x - 94, y - 117, x + 94, y + 117), 13, outline="#88ad91", width=2
-            )
-            label(x, y, str(i + 1), 74, "#8baf91")
+    for i in range(9):
+        x = xsize // 2 + (i - 4) * 224
+        dr.rounded_rectangle(
+            (x - 100, 204, x + 100, 758), 17, outline="#bcac73", width=3
+        )
+        dr.rounded_rectangle((x - 93, 211, x + 93, 751), 14, outline="#83a58b", width=2)
+        for y in (318, 624):
             dr.polygon(
-                [(x, y - 92), (x - 8, y - 84), (x, y - 76), (x + 8, y - 84)], fill=brass
+                [(x, y - 15), (x - 14, y), (x, y + 15), (x + 14, y)], fill="#89ad91"
             )
-    for y, txt in [(145, "O P E N"), (1375, "C L O S E D")]:
-        label(1092, y, txt, 46)
-        for x1, x2 in ((190, 887), (1297, 1994)):
-            dr.line((x1, y, x2, y), fill=brass, width=3)
-            for x in (x1, x2):
-                dr.polygon([(x, y - 9), (x - 9, y), (x, y + 9), (x + 9, y)], fill=brass)
-    label(555, 751, "SHUT THE BOX", 80)
-    label(555, 842, "-   N I N E   T I L E S   -", 34)
-    dr.line((220, 677, 890, 677), fill=brass, width=3)
-    dr.line((220, 904, 890, 904), fill=brass, width=3)
-    label(1620, 888, "D I C E", 32)
+    label(1092, 115, "S H U T   T H E   B O X", 58)
+    for x1, x2 in ((142, 640), (1544, 2042)):
+        dr.line((x1, 115, x2, 115), fill=brass, width=4)
+        for x in (x1, x2):
+            dr.polygon([(x, 103), (x - 12, 115), (x, 127), (x + 12, 115)], fill=brass)
+    dr.line((126, 808, 2058, 808), fill="#adac74", width=3)
+    for x, msg in [(496, "R O L L"), (1092, "C O N F I R M"), (1688, "D I C E")]:
+        dr.rounded_rectangle(
+            (x - 273, 864, x + 273, 1400), 29, outline="#88ab90", width=3
+        )
+        label(x, 1315, msg, 43, "#efcf92")
+    for radius in (166, 175):
+        dr.ellipse(
+            (496 - radius, 1064 - radius, 496 + radius, 1064 + radius),
+            outline=brass,
+            width=3,
+        )
     return np.rot90(np.asarray(a.resize((n, n))))
 
 
 def pad(n):
     a = Image.new("RGB", (n, n), "#f2dfb7")
     dr = ImageDraw.Draw(a)
-    for y in range(15, 255, 16):
+    for y in range(16, 255, 16):
         dr.line((15, y, 240, y), fill="#b7b19c")
     dr.line((45, 10, 45, 250), fill="#c98c7d")
-    dr.text(
-        (50, 20),
-        "SCORE    /    09",
-        font=ImageFont.load_default(size=13),
-        fill="#2c3b48",
-    )
-    for j, txt in enumerate(
+    for j, msg in enumerate(
         (
-            "01       14",
-            "02       09",
-            "03       16",
-            "04       05",
-            "05       18",
-            "06       02",
+            "TABLE RULES",
+            "Roll two dice",
+            "Match the sum",
+            "Pull to confirm",
+            "Clear all nine",
         )
     ):
         dr.text(
-            (50, 51 + 32 * j), txt, font=ImageFont.load_default(size=16), fill="#39496c"
+            (54, 19 + j * 48), msg, font=ImageFont.load_default(size=17), fill="#354554"
         )
     return np.rot90(np.asarray(a))

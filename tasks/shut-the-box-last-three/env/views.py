@@ -3,7 +3,9 @@ import mujoco as mj
 
 class Eyes:
     def __init__(self, m, wide=False):
-        self.m = m
+        from env.finish import paint
+
+        self.m = paint(m)
         self.view = mj.Renderer(m, 720 if wide else 360, 1280 if wide else 640)
         self.wrist = mj.Renderer(m, 240, 320)
         self.opt = mj.MjvOption()

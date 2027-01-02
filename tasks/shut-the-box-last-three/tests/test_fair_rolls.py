@@ -8,7 +8,9 @@ from fair_rolls import enumerate_tails, value
 class FairRolls(unittest.TestCase):
     def test_two_independent_rolls(self):
         counts = enumerate_tails()
-        self.assertEqual(counts, {(True, True): 144, (True, False): 24, (False, False): 1128})
+        self.assertEqual(
+            counts, {(True, True): 144, (True, False): 24, (False, False): 1128}
+        )
         self.assertEqual(value((4, 5), "win")[0], Fraction(168, 1296))
         self.assertEqual(value((9,), "lose")[0], Fraction(144, 1296))
 

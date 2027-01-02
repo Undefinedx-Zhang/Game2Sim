@@ -1,6 +1,6 @@
-"""Detectors sample the plant at 100 Hz. A tool request by itself never scores."""
+"""Evidence at 500 Hz. The controller never writes a switch or a tile angle."""
 
-from env.layout import BANK, FELT, lane
+from env.layout import CLOSED, OPEN
 
 
 class Dwell:
@@ -13,59 +13,75 @@ class Dwell:
         return self.count >= self.frames
 
 
-def inside(n, xyz, upright):
-    x, y, z = xyz
-    return (
-        abs(x - BANK) < 0.012
-        and abs(y - lane(n)) < 0.008
-        and abs(z - FELT - 0.016) < 0.001
-        and upright > 0.98
+def settled(angles, speeds, selected):
+    return all(
+        abs(angle - (CLOSED if n in selected else OPEN)) < 0.04 and abs(speed) < 0.15
+        for n, (angle, speed) in enumerate(zip(angles, speeds), 1)
     )
 
 
+class Witness:
+    """Require contact during the stroke followed by release and a stable endpoint."""
+
+    def __init__(self, kind):
+        self.kind = kind
+        self.touch = Dwell(10)
+        self.rest = Dwell(35)
+        self.tripped = False
+        self.contact_samples = 0
+        self.active = False
+
+    def update(self, value, speed, touch):
+        self.active = touch
+        threshold = {"key": 0.005, "tile": 1.12, "bar": 0.026}[self.kind]
+        if touch and value > threshold:
+            self.contact_samples += 1
+        if self.kind == "tile":
+            # The freely moving selector can separate and recontact the finger.
+            # Require multiple contacts on the sweep and one past vertical.
+            if touch and value > 1.57 and self.contact_samples >= 8:
+                self.tripped = True
+        elif self.touch.update(touch and value > threshold):
+            self.tripped = True
+        at_rest = (
+            abs(value - CLOSED) < 0.04 and abs(speed) < 0.15
+            if self.kind == "tile"
+            else abs(value) < 0.002 and abs(speed) < 0.012
+        )
+        self.rest.update(self.tripped and not touch and at_rest)
+
+    @property
+    def earned(self):
+        return self.tripped and self.rest.count >= self.rest.frames
+
+
 class Sensors:
-    def __init__(self, m, d):
+    def __init__(self, m, d, tips):
         self.d = d
+        self.m = m
+        self.fingers = {m.body(name).id for name in tips}
         self.ids = m.geom_bodyid
-        self.left, self.right = (m.body(k).id for k in ("left_finger", "right_finger"))
-        self.cap = m.body("key").id
-        self.floor = m.geom("surface").id
-        self.items = {n: d.body("tile" + str(n)) for n in range(1, 10)}
-        self.reset()
+        self.reset("key")
 
-    def reset(self, n=None):
-        self.n = n
-        self.lift = Dwell(5)
-        self.press = Dwell(3)
-        self.rest = Dwell(12)
-        self.grasped = self.pressed = False
-        self.held = 0
-
-    def update(self):
-        d = self.d
-        geoms = d.contact.geom
-        bodies = self.ids[geoms]
-        b = self.items[self.n].id if self.n else self.cap
-        which = (bodies == b).any(axis=1)
-        other = bodies[which]
-        left = self.left in other
-        right = self.right in other
-        if self.n is None:
-            if self.press.update(d.joint("spring").qpos[0] > 0.005 and (left or right)):
-                self.pressed = True
-            return
-        item = self.items[self.n]
-        supported = self.floor in geoms[which]
-        self.held = self.n if left and right and not supported else 0
-        if self.lift.update(self.held and item.xpos[2] > FELT + 0.05):
-            self.grasped = True
-        self.rest.update(
-            supported
-            and not (left or right)
-            and inside(self.n, item.xpos, item.xmat[8])
-            and max(abs(item.cvel[:3])) < 0.15
-            and max(abs(item.cvel[3:])) < 0.012
+    def reset(self, kind, n=None):
+        self.witness = Witness(kind)
+        self.target = self.m.body(f"tile{n}" if kind == "tile" else kind).id
+        self.joint = self.d.joint(
+            {"key": "spring", "bar": "draw", "tile": f"hinge{n}"}[kind]
         )
 
-    def stable(self, nums):
-        return all(inside(n, self.items[n].xpos, self.items[n].xmat[8]) for n in nums)
+    def update(self):
+        touching = False
+        for a, b in self.d.contact.geom:
+            i, j = self.ids[a], self.ids[b]
+            if (i == self.target and j in self.fingers) or (
+                j == self.target and i in self.fingers
+            ):
+                touching = True
+                break
+        self.witness.update(
+            float(self.joint.qpos[0]), float(self.joint.qvel[0]), touching
+        )
+
+    def stable(self, selected):
+        return settled(self.d.qpos[-9:], self.d.qvel[-9:], selected)

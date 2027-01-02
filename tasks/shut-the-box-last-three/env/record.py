@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+
 import numpy as np
 
 
@@ -11,7 +12,7 @@ class Record:
         self.pairs = []
         self.offset = [0]
 
-    def add(self, d, game, label, held):
+    def add(self, d, game, label, touch_body):
         self.frames.append(
             (
                 round(d.time, 4),
@@ -21,7 +22,7 @@ class Record:
                 d.cam_xpos.copy(),
                 d.cam_xmat.copy(),
                 label,
-                held,
+                touch_body,
                 game.penalty,
                 game.last or (0, 0),
                 sum(1 << (n - 1) for n in game.open),
@@ -41,7 +42,7 @@ class Record:
             "cam_pos",
             "cam_rot",
             "action",
-            "held",
+            "touch_body",
             "penalty",
             "dice",
             "mask",
