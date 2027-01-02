@@ -1,7 +1,5 @@
 """Single episode driver, also used by the evidence renderer and camera policies."""
 
-import itertools
-
 from env.layout import LIMIT, start
 from env.rules import TILES, Game, schedule
 from policies import plans
@@ -9,7 +7,8 @@ from policies import plans
 
 def describe(seed):
     poses = start(seed)
-    gap = min(abs(b[1] - a[1]) for a, b in itertools.pairwise(poses)) - 0.042
+    lanes = [y for _, y in poses]
+    gap = min(abs(y - lanes[i - 1]) for i, y in enumerate(lanes[1:], 1)) - 0.042
     return {
         "minimum_clearance_mm": round(gap * 1000, 3),
         "problems": [] if gap > 0.009 else ["selectors too close"],
