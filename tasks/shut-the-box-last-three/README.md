@@ -1,64 +1,70 @@
-# Shut the Box · The last three
-
-A Franka Panda presses a spring key to roll two dice and moves numbered tiles into a closed row. It wins by closing all nine before a roll leaves no legal combination. With 4, 5 and 9 open and a roll of 9, both choices remove nine points, but only one keeps a way to play a 4 or a 5.
-
-![The arm faces a choice between 9 and 4 plus 5 on roll six](preview.jpg)
+# Shut the Box · the last three · Franka Emika Panda
 
 ## Task
 
-[Proposal #101](https://github.com/primorLee/Game2Sim/issues/101) · `shut-the-box-last-three` · Thinking ahead · [Rules and sources](RULES.md) · [Assets](ASSETS.md)
+Press the red key, flip open numbers that sum to the two dice and pull the bar to confirm. Close all nine for zero penalty. At **49.19 s** in the video, closing 9 or closing 4 and 5 earns the same points but leaves different chances on the next roll.
 
-Each reference win has **eight scored combinations**. The three action types are pressing the key, grasping and lifting a free tile, and placing and releasing it. Nine transfers require evidence of finger contact, unsupported lift and stable placement. The source penalty sums open numbers. The benchmark awards 45 minus this sum. Completion requires zero penalty by legal moves.
+[Full win](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/win-100.mp4) · [Panda loss](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/lose-100.mp4) · [All three robots](https://github.com/Undefinedx-Zhang/Game2Sim/tree/412e3df4f0bcde27e9e45b295de15920b8303a70) · [State recordings](https://github.com/Undefinedx-Zhang/Game2Sim/tree/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/recordings) · [Kept, changed, left out](RULES.md#kept-changed-left-out)
+
+[![First flip in the scored round](preview.jpg)](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/win-100.mp4)
+
+Every controlled win has **eight scored sets** and **three kinds of physical action**. There are eight downward [key presses](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/press.jpg), nine [hinge flips](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/flip.jpg) and eight horizontal [bar pulls](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/pull.jpg). Missing any one prevents the set from scoring. No grasp or placement is counted.
 
 ## Environment
 
-- MuJoCo 3.4.0, one fixed Franka Emika Panda and parallel gripper. Trials use CPU physics. The reference machine ran Linux x86-64 on a Xeon Platinum 8362. An A100 with EGL rendered the videos.
-- Development used seeds below 100. A [static spacing scan](results/layouts.csv) covered 0–159. Declared evaluation seeds are 100–115. Additional dynamics seeds are 200–215. There is no training split. Seeds vary tile positions by up to 1.5 and 2.5 mm in the two axes, yaw by up to 0.035 rad, the opening order, the order of 4 and 5 and individual dice faces.
-- `win` closes 9 at the decision. `lose` closes 4 and 5. Other choices and all motion primitives are shared. The main dice stream deliberately tests this decision. It is hidden from both plans. The policy sees open numbers, current total or None, most recent dice and penalty. It receives no poses, contacts or future rolls.
-- To plug in a model, pass a function `agent(obs)` to `env.trial.run(agent, 100, images=True)` in the task directory. This adds RGB arrays `player` (360 × 640) and `wrist` (240 × 320). Return `("press",)`, `("bank", 4, 5)` with any intended subset, or `("wait",)` for one simulated second. Calls block until motion finishes. Inference time is excluded. The scripted plans use the public numbers alone. A function in `policies/plans.py` also runs through `--try` without cameras.
-- The controller aims at nominal lanes using joint targets in radians and a gripper command from 0 to 255 at 100 Hz. Physics runs at 500 Hz. The arm is bolted down. The key moves on one axis. Dice are electronic, and the desk accessories are decorative. Loose blocks can slide and tip. Nothing is attached to the gripper. The 120 s watchdog only bounds stalled runs.
+MuJoCo 3.4.0, one fixed Franka Emika Panda with a Panda parallel gripper. The stock arm and gripper keep their published actuators. Each finger targets about 2 mm of opening. Both fingers can trigger the contact detector. The three folders share geometry, rules, seed schedule, plans and scoring. Each contains a complete runnable task. See [measurements and failures](NOTES.md) and [sources and licenses](ASSETS.md).
+
+- **Observations.** Pass a named function to `env.trial.run(policy, 100, images=True)`. At each decision the dictionary contains the [player RGB](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/player.jpg) (640×360), [wrist RGB](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/wrist.jpg) (320×240), `open`, `rack` in lane order, `total` (None to roll), `dice` (last faces), and `penalty`. Closed score is 45 minus penalty. The scripted policies use the numbers alone. They receive no seed or future dice.
+- **Actions.** Return `("press",)`, `("bank", 4, 5)` for a selection and confirmation, or `("wait",)` for one second. The arm tracks smooth IK targets via bounded actuators at 100 Hz. All selector and slider motion after reset comes from physics. Each call to `run` resets the state.
+- **Rendering.** MuJoCo draws the cameras, stills and [whole scene](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/412e3df4f0bcde27e9e45b295de15920b8303a70/panda/scene.jpg). The movie uses the same scene at 1280×720 plus the wrist view and a separate score overlay. The dice are a flat electronic readout. The fixed base cannot tip. The key, bar, nine tiles, table and board have contact. Cosmetic trim, wall panels, cup, paper, pencil, pips and lettering are visual only. There is no handled cloth or liquid.
 
 ## Run it
 
-From the repository root in a fresh Python 3.12 environment with Git installed, allow about eight seconds for the first CPU round after setup. No GPU or display is needed for the checks.
+Use a fresh Python 3.12 environment with Git. Run from `tasks/shut-the-box-last-three/`. Physics works on a CPU without a display. With dependencies installed, win 100 took about three wall seconds on a Xeon Platinum 8362.
 
 ```bash
-task=tasks/shut-the-box-last-three
-scripts=skills/game2sim/scripts
-python -m pip install -r "$task/env/requirements.txt"
-python "$task/fetch_panda.py"
-python "$scripts/run_trials.py" "$task" --replay --only win --seeds 100
-python "$scripts/run_trials.py" "$task" --try nothing --seeds 17
-python "$scripts/run_trials.py" "$task" --try shortcut --off exact_sum --seeds 100
-python "$scripts/run_trials.py" "$task" --replay
-python "$scripts/check_task.py" "$task" --strict
+python -m pip install -r env/requirements.txt
+python fetch_models.py
+runner=../../skills/game2sim/scripts/run_trials.py
+python "$runner" . --replay --only win --seeds 100
+python "$runner" . --replay --only lose --seeds 100
+python "$runner" . --replay --only lose_rule_off --seeds 100
+python "$runner" . --replay --only shortcut --seeds 100
+python "$runner" . --replay
+python ../../skills/game2sim/scripts/check_task.py . --strict
 ```
 
-For a single condition, use `--only win`, `--only lose`, `--only lose_rule_off` or `--only shortcut` with `--replay --seeds 100`. To render after replay, run `python render_trial.py win` or `python render_trial.py lose` inside the task folder. On a headless GPU host set `MUJOCO_GL=egl` when rendering.
+To render after replay on a headless NVIDIA machine with EGL, use `MUJOCO_GL=egl python render_trial.py win --seed 100`. Output goes to `recordings/`. To let a model act, replace the body of this example and run it with an OpenGL context.
+
+```python
+from env.trial import run
+from policies.plans import win
+
+def policy(obs):
+    print(obs["player"].shape, obs["wrist"].shape, obs["penalty"])
+    return win(obs)
+
+print(run(policy, 100, images=True)["notes"])
+```
 
 ## Results
 
 <!-- results -->
 | Condition | Plan | Completed | Timeouts | Mean time (s) | Mean score of the game | Mean benchmark score |
 |---|---|---|---|---|---|---|
-| Winning plan | `win` | 16/16 | 0 | 85.64 | 0 | 45 |
-| Losing plan | `lose` | 0/16 | 0 | 75.18 | 9 | 36 |
-| Losing plan, tested rule off | `lose` | 16/16 | 0 | 89.28 | 0 | 45 |
-| Shortcut | `shortcut` | 0/16 | 0 | 77.54 | 18 | 27 |
-| Winning plan, new seeds | `win` | 16/16 | 0 | 85.64 | 0 | 45 |
+| Winning plan | `win` | 16/16 | 0 | 73.34 | 0 | 45 |
+| Losing plan | `lose` | 0/16 | 0 | 60.59 | 9 | 36 |
+| Losing plan, tested rule off | `lose` | 16/16 | 0 | 72.14 | 0 | 45 |
+| Shortcut | `shortcut` | 0/16 | 0 | 60.65 | 18 | 27 |
+| Winning plan, new seeds | `win` | 16/16 | 0 | 73.37 | 0 | 45 |
 <!-- /results -->
 
-- Videos: [Win, seed 100](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/ccde1ecaaf60ef1afcea4a3aaf61b84c48601c63/videos/win-100.mp4) · [Loss, same seed](https://raw.githubusercontent.com/Undefinedx-Zhang/Game2Sim/ccde1ecaaf60ef1afcea4a3aaf61b84c48601c63/videos/lose-100.mp4) · [Recordings for every evaluated layout](https://github.com/Undefinedx-Zhang/Game2Sim/tree/ccde1ecaaf60ef1afcea4a3aaf61b84c48601c63/recordings)
-- Compare the choices at 59.4 s. Every ordinary loss ends at `no_move` with only 9 open. Disabling that stop permits two missed rolls before a final 9. The shortcut moves all three tiles but the total of 18 fails `exact_sum`. Removing that one check allows it to finish. [Run notes](NOTES.md) include the idle and shortcut controls.
-- All three checks pass on the controlled set. An independent Python 3.12 setup reproduced all 80 table rows and event traces from the Python 3.11 run. The rules were compared with published descriptions. There was no direct original-game replay, learned-agent evaluation or real-robot trial.
+The main 16 seeds control the dice totals. The 16 extra seeds vary the same family of opening orders, faces and two orientations. Only the intentional `wrong_sum` shortcut uses a prohibited action. The tested rule stops play when there is no legal move. Disabling that rule lets the losing plan skip two misses and close 9.
 
-### Fair dice
-
-With the same opening through the choice, [64 paired MuJoCo trials per plan](results/fair-physics.csv) using two independent fair rolls afterwards yielded **10 wins versus 9**. The two plans won together on nine continuations and lost together on 54. Only seed 361 separated them. All 128 final outcomes and penalties matched the rules. Reproduce with `python fair_rolls.py --physics --workers 4` in the task directory. The 64 seeds 300–363 use independent random generators for layout, opening and continuation.
-
-[Exhaustive enumeration](RULES.md#fair-dice) gives conditional win probabilities of **12.96% versus 11.11%**. From a fresh board with all rolls fair, the shared default policy reaches this particular choice in only 0.02985% of rounds. Exact full-round win probabilities from the rules are 6.99923% and 6.99867%. Run `python fair_rolls.py` for the calculation. The controlled set isolates a decision that is rare in ordinary play.
+**Fair-dice check.** Run `python fair_rolls.py` for exact probabilities or `python fair_rolls.py --physics --workers 4` for the [64 paired continuations](results/fair-physics.csv). Keeping 4 and 5 wins 10/64 versus 9/64 for keeping 9. The opening is still controlled. With fair dice from the start this decision occurs in just 0.02985% of rounds under these policies. See the [calculation](RULES.md#independent-dice).
 
 ## Work record
 
-- [@Undefinedx-Zhang](https://github.com/Undefinedx-Zhang) chose the strategy comparison and requested the additional random-dice test. Human time has not been reported. Personal verification of the AI-assisted work remains open.
-- OpenAI Codex assisted with source checks, implementation, tests, analysis, Linux reproduction, videos and documentation. No core-team implementation help is recorded. [Notes](NOTES.md) cover setup failures, measurements and remaining limitations.
+[@Undefinedx-Zhang](https://github.com/Undefinedx-Zhang) selected the comparison and requested the fair-dice test. Personal verification of the AI-assisted work and human hours are unconfirmed. OpenAI Codex assisted with design, code, experiments, analysis, videos and documentation. The maintainer identified the missing robots, action types, video and form. No core-team implementation help is recorded.
+
+The [test log](NOTES.md) covers the rejected prototype, controller failures and independent Python 3.12 replay. The comparison uses published rules. Original-game trials, a learned policy, human difficulty and physical robot performance remain untested.
